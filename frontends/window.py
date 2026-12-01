@@ -993,8 +993,8 @@ class App:
             self.open_question(question, help_text, reply, lambda: browse, show=lambda v: options[v])
         if self.can_drop or on_click:
             box = self.make_drop_box(endings, on_click)
-            first = self.q_body.pack_slaves()[0]
-            box.pack(fill="x", pady=(0, self.px(10)), **({"before": first} if first is not box else {}))
+            shown = self.q_body.pack_slaves()             # the list, or nothing (no file in the list)
+            box.pack(fill="x", pady=(0, self.px(10)), **({"before": shown[0]} if shown else {}))
         self.drop_endings = endings if self.can_drop else ()
 
     def make_drop_box(self, endings, on_click):

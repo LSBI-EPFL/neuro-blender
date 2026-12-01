@@ -8,7 +8,6 @@ the same questions in the terminal (TUI).
 
 - A computer with Windows or macOS.
 - **Blender** 5.0 or newer (free): it renders the 3D image.
-- **Python**, from Anaconda or Miniconda (free): the tool is written in Python.
 - **The mask file of your implant**: a DXF file or a GDS file.
 - **Knowledge of your implant**: the tool asks about its layers, materials, thicknesses and colours.
 
@@ -26,17 +25,49 @@ answers, or change some of them.
 
 ## Install (one time)
 
+There are 2 ways:
+- **Way 1: download the program.** This is the easy way. You need no Python and no commands.
+- **Way 2: install from the code.** This needs Python and some commands. Use it if you want to get each update with
+  one command, or to use the tool in the terminal.
+
+### Way 1: download the program
+
+1. Install **Blender** from https://www.blender.org/download. Use the default settings.
+2. Open the [latest release page](https://github.com/LSBI-EPFL/neuro-blender/releases/latest). Download the ZIP file
+   for your computer:
+   - Windows: `NeuroBlender-Windows.zip`
+   - Mac with an Apple chip (M1 or newer): `NeuroBlender-Mac-AppleSilicon.zip`
+   - Mac with an Intel chip: `NeuroBlender-Mac-Intel.zip`
+
+   To see the chip of your Mac, open the Apple menu, then **About This Mac**.
+3. Extract the ZIP file.
+   - Windows: put the `NeuroBlender` folder where you want to keep it. Keep all the files of the folder together.
+   - Mac: move **Neuro Blender** into the **Applications** folder.
+4. Start the program: double-click `NeuroBlender.exe` (Windows) or **Neuro Blender** (Mac).
+
+The program has no Microsoft or Apple signature. So the first start needs one more step:
+- Windows shows "Windows protected your PC". Click **More info**, then **Run anyway**.
+- macOS shows that it cannot open the program. Open **System Settings**, then **Privacy & Security**. Click
+  **Open Anyway** next to the message about Neuro Blender. Then macOS asks for access to your Documents folder: click
+  **Allow**.
+
+The program keeps your files in the folder `Documents/Neuro Blender`.
+
+To update the program, download the new ZIP file and replace the old program. Your files in `Documents` stay.
+
+### Way 2: install from the code
+
 In the commands below, replace `path_of_your_choice` with the folder where you want to keep the tool.
 
-### 1. Install the programs
+#### 1. Install the programs
 
 1. Install **Blender** from https://www.blender.org/download. Use the default settings.
 2. Install **Miniconda** (or Anaconda) from https://www.anaconda.com/download. Use the default settings. It
    installs Python.
 3. Recommended: install **Git** from https://git-scm.com/downloads. Git downloads the tool with one command, and
-   it gets each update of the tool with one command (see [Update the tool](#update-the-tool)).
+   it gets each update of the tool with one command (see [Update the tool](#5-update-the-tool)).
 
-### 2. Download Neuro Blender
+#### 2. Download Neuro Blender
 
 **Option A: with Git**
 1. At the top of this page, click the green **Code** button and copy the HTTPS address.
@@ -53,7 +84,7 @@ In the commands below, replace `path_of_your_choice` with the folder where you w
 2. Extract the ZIP file into your `path_of_your_choice` folder.
 3. Rename the extracted folder from `neuro-blender-main` to `neuro-blender`.
 
-### 3. Make the Python environment
+#### 3. Make the Python environment
 
 The environment is a separate Python installation with the packages that the tool needs.
 
@@ -65,9 +96,10 @@ The environment is a separate Python installation with the packages that the too
    ```
    This takes some minutes.
 
-## Start the tool
+#### 4. Start the tool
 
-### Option 1: double-click
+**Option 1: double-click**
+
 
 Double-click the start file in the `neuro-blender` folder:
 - Windows: `Neuro Blender (Windows).bat`
@@ -77,7 +109,7 @@ The start file activates the Python environment and opens the window.
 
 On a Mac, the first start can be blocked by macOS. Right-click the file, then select **Open**.
 
-### Option 2: the terminal
+**Option 2: the terminal**
 
 ```
 cd path_of_your_choice/neuro-blender
@@ -87,13 +119,7 @@ python main.py
 
 To use the terminal (TUI) instead of the window (GUI), type `python main.py --terminal`.
 
-### The first start
-
-- If the tool does not find Blender, it asks you to select the Blender program. It asks one time only.
-- Put your mask files into the folder `my_designs`, and the tool shows them in a list. You can also select a mask
-  file from any other folder.
-
-## Update the tool
+#### 5. Update the tool
 
 With Git, type these commands in the terminal. `git pull` gets the new version of the tool. The last command adds
 the new packages that the tool needs, if there are any.
@@ -103,11 +129,19 @@ git pull
 conda env update -f environment.yml
 ```
 
-Without Git, download the ZIP file again (Option B above). Then type the same commands, but not `git pull`.
+Without Git, download the ZIP file again (Option B of step 2). Then type the same commands, but not `git pull`.
+
+## The first start
+
+- If the tool does not find Blender, it asks you to select the Blender program. It asks one time only.
+- Put your mask files into the folder `my_designs`, and the tool shows them in a list. You can also select a mask
+  file from any other folder.
+
+The folder `my_designs` is in `Documents/Neuro Blender` (Way 1) or in the `neuro-blender` folder (Way 2).
 
 ## Your results
 
-The tool puts the results into the folder `projects/<name of your mask file>/`:
+The tool puts the results into the folder `projects/<name of your mask file>/`, next to `my_designs`:
 - `6_exploded_view.png`: the exploded-view image, with the labels.
 - `5_render.blend`: the 3D scene. Open it in Blender to change it by hand.
 - `stack.yaml`: your answers.

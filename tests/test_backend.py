@@ -1054,6 +1054,16 @@ with tempfile.TemporaryDirectory() as temp:
           first == "render, steps" and answers.read_stack(path).get("render keep files") == "none"
           and "keep files: []" in open(path, encoding="utf8").read())
 
+# ── the folder of the user files: the repo folder (code version) or Documents/Neuro Blender (executable) ──
+check("user folder: the code version uses the repo folder", flow.user_folder() == REPO)
+check("user folder: the Documents folder exists", os.path.isdir(flow.documents_folder()))
+sys.frozen = True                                            # PyInstaller sets this in the executable
+try:
+    check("user folder: the executable uses Documents/Neuro Blender",
+          flow.user_folder() == os.path.join(flow.documents_folder(), "Neuro Blender"))
+finally:
+    del sys.frozen
+
 failures = 0
 for name, ok in RESULTS:
     failures += not ok

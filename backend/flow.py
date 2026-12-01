@@ -20,18 +20,41 @@ Going back (Esc, or the Back button of the window) works the same in both front 
     question. So Esc again and again goes back all the way to the start.
 
 The results go into "projects/<name of the mask file>/". The answers go into stack.yaml in that folder.
+The folders my_designs and projects are in the repo folder (code version) or in Documents/Neuro Blender
+(executable): see user_folder().
 """
 import hashlib
 import os
 import re
 import shutil
+import sys
 import time
 
 from backend import answers, blender_runner, run_cache, step1_read_mask, step2_pick_device, step3_layer_questions, step4_build_scene, step5_labels, ui
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DESIGNS = os.path.join(REPO, "my_designs")
-PROJECTS = os.path.join(REPO, "projects")
+
+
+def documents_folder():
+    """The Documents folder of the user. On Windows, ask Windows: OneDrive can move the Documents folder."""
+    if sys.platform == "win32":
+        import ctypes
+        path = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, path) == 0:     # 5 = CSIDL_PERSONAL (Documents)
+            return path.value
+    return os.path.join(os.path.expanduser("~"), "Documents")
+
+
+def user_folder():
+    """The folder of my_designs and projects. Code version: the repo folder. Executable (PyInstaller sets
+    sys.frozen): Documents/Neuro Blender, because a new version of the program replaces the program folder."""
+    if getattr(sys, "frozen", False):
+        return os.path.join(documents_folder(), "Neuro Blender")
+    return REPO
+
+
+DESIGNS = os.path.join(user_folder(), "my_designs")
+PROJECTS = os.path.join(user_folder(), "projects")
 WINDOW = "find in a window"         # the choice that opens the "open file" window
 
 

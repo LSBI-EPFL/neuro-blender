@@ -47,6 +47,17 @@ windows. The fonts and some widgets are simple shapes: the images show the layou
 4. For a change of the geometry or the look: run `python tests/test_render.py`.
 5. After a test run: make sure that `tests/design/linear_probe_stack.yaml` did not change.
 
+## The program (executable)
+
+After a change of the code, the packages or the spec file, build the program and start it:
+1. Build it: see [executable.md](executable.md).
+2. Start `packaging/dist/NeuroBlender/NeuroBlender.exe` and do one run with Preview quality.
+   The program writes into `Documents/Neuro Blender`.
+3. Check the size of `packaging/dist/`. A large increase means that a package brought MKL or Qt again.
+
+The GitHub workflow (`.github/workflows/build.yml`) runs `tests/run_all.py`, builds the program on Windows and on
+Mac, and checks that it starts. It does not answer the questions: a run by hand is necessary on each system.
+
 ## The test design
 
 `tests/design/` holds the test design: a linear probe, drawn only for the tests. It is not a real device.

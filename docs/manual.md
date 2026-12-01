@@ -28,14 +28,38 @@ The image is not to scale. The tool draws the thicknesses and the gaps larger, s
 
 ## Requirements
 
-- **Anaconda or Miniconda:** this installs Python and the packages. Download it from [anaconda.com](https://www.anaconda.com).
+- **Anaconda or Miniconda** (only for the code version): this installs Python and the packages. Download it from
+  [anaconda.com](https://www.anaconda.com).
 - **Blender:** download it free from [blender.org](https://www.blender.org). The tool is tested with Blender 5.0.
 - **Graphics card (optional):** with a graphics card, a final image takes approximately 1 minute. Without one, it
   can take up to 20 minutes.
 
-The tool is tested on Windows.
+The tool is tested on Windows. The GitHub builds of the program also start on macOS.
 
 ## Install (one time)
+
+There are 2 versions of the tool:
+- **The program:** a download from the release page. It needs no Python. It has the window only, not the terminal.
+- **The code version:** the repository and a conda environment. It has the window and the terminal.
+
+### The program
+
+1. Open the [latest release page](https://github.com/LSBI-EPFL/neuro-blender/releases/latest).
+2. Download the ZIP file for your computer: `NeuroBlender-Windows.zip`, `NeuroBlender-Mac-AppleSilicon.zip`
+   (Mac with an M1 chip or newer) or `NeuroBlender-Mac-Intel.zip`.
+3. Extract it. On Windows, keep all the files of the `NeuroBlender` folder together: `NeuroBlender.exe` needs the
+   folder `_internal` next to it. On a Mac, move **Neuro Blender** into **Applications**.
+
+The program has no Microsoft or Apple signature. The first start:
+- Windows: "Windows protected your PC". Click **More info**, then **Run anyway**.
+- Mac: macOS does not open the program. Open **System Settings** > **Privacy & Security**, and click **Open Anyway**
+  next to the message about Neuro Blender. Then click **Allow** when macOS asks for access to the Documents folder.
+  After an update, macOS can ask again.
+
+To update the program, download the new ZIP file and replace the old program. Your files stay: the program keeps
+them in `Documents/Neuro Blender`, not in the program folder.
+
+### The code version
 
 Open the terminal and type these commands. Replace `<folder>` with the full path of the neuro-blender folder.
 
@@ -69,7 +93,9 @@ first, then save it as the reference with `python tests/test_render.py --update`
 
 ## Start the tool
 
-To open the window with a double-click, use the start file in the neuro-blender folder:
+The program: double-click `NeuroBlender.exe` (Windows) or **Neuro Blender** (Mac).
+
+The code version: to open the window with a double-click, use the start file in the neuro-blender folder:
 `Neuro Blender (Windows).bat` on Windows, `Neuro Blender (Mac).command` on a Mac. On a Mac, the first start can be
 blocked by macOS: right-click the file, then select **Open**.
 
@@ -95,7 +121,8 @@ You can start with one and continue with the other.
 If the tool does not find Blender, it asks you to select the Blender program. It asks one time only.
 
 The first question asks for your mask file:
-- If the folder `my_designs` contains mask files, a list shows them.
+- If the folder `my_designs` contains mask files, a list shows them. The program has this folder in
+  `Documents/Neuro Blender`. The code version has it in the neuro-blender folder.
 - In the window, a box above the list says "Drop the file here, or click to select it". Drop the mask file (DXF or
   GDS) on the box, for example from File Explorer or the Finder, or click the box to find your file anywhere.
 - In the terminal, the list has the choice "Find the file in a window ..." in place of the box.
@@ -307,7 +334,8 @@ When you change answers, your old answers are the default answers: push Enter (o
 
 ## Results
 
-The tool puts all the results in the folder `projects/<name of your mask file>/`:
+The tool puts all the results in the folder `projects/<name of your mask file>/`. The program has the folder
+`projects/` in `Documents/Neuro Blender`. The code version has it in the neuro-blender folder.
 
 | File | Content |
 |---|---|
@@ -382,7 +410,8 @@ location of your mask file: it is safe to share.
 ## Privacy
 
 Git (the version control program of the repository) ignores the folders `my_designs/` and `projects/`.
-Your mask files and your results do not go into the repository.
+Your mask files and your results do not go into the repository. The program keeps them in
+`Documents/Neuro Blender`, on your computer only.
 
 ## Folder map
 
@@ -397,6 +426,8 @@ Neuro Blender (Windows).bat   double-click start on Windows: activates the conda
 Neuro Blender (Mac).command   double-click start on a Mac: the same
 environment.yml               the packages for the conda environment
 requirements.txt              the same packages, for pip (without conda)
+packaging/neuro_blender.spec  the PyInstaller file that makes the program (docs/public/executable.md)
+.github/workflows/build.yml   GitHub builds the program for Windows and Mac, and makes the release page
 backend/                      all the logic
   flow.py                     the order of the work: the mask file, the saved answers, the 5 steps, going back
   run_cache.py                the results that a run keeps (going back is fast); cleared when the mask file changes
@@ -430,10 +461,11 @@ tests/
   run_all.py                  runs all the tests and shows one result: python tests/run_all.py (--all: also window, image)
   window_drawing.py           draws a window into an image from its widgets (no screen capture), for test_window.py
 docs/                         the documents: this manual
-  public/                     the guides for developers who change the code
+  public/                     the guides for developers who change the code (executable.md: build the program)
   private/                    notes that stay on your computer (not in the published repository)
-my_designs/                   put your mask files here (optional; the tool makes this folder)
-projects/                     your results (the tool makes this folder)
+my_designs/                   put your mask files here (optional; the tool makes this folder; the program:
+                              Documents/Neuro Blender/my_designs)
+projects/                     your results (the tool makes this folder; the program: Documents/Neuro Blender/projects)
 ```
 
 ## Change the look

@@ -9,3 +9,7 @@ projects/
 # Python cache files
 __pycache__/
 *.pyc
+
+# The builds of the program (docs/public/executable.md)
+packaging/build/
+packaging/dist/

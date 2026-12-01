@@ -118,5 +118,11 @@ The values that control the look are at the top of these files: `LOOK`, `VIEWS` 
 | `tests/` | The tests, the test design (`tests/design/`) and the reference image. | Yes |
 | `examples/` | Other designs and their answers. | No |
 | `docs/` | The manual and these guides. `docs/private/` stays on the computer of the owner. | Yes, but not `docs/private/` |
+| `packaging/` | `neuro_blender.spec`: the PyInstaller file that makes the program. `build/` and `dist/`: the results of a build. | Only the spec file |
+| `.github/workflows/` | `build.yml`: GitHub builds the program for Windows and Mac. | Yes |
 | `my_designs/` | The mask files of the user. | No |
 | `projects/` | The results and the answers of the user. | No |
+
+`flow.user_folder()` gives the folder of `my_designs/` and `projects/`. In the code version, it is the repo folder.
+In the program (PyInstaller sets `sys.frozen`), it is `Documents/Neuro Blender`, because a new version replaces the
+program folder. [executable.md](executable.md) tells how to build the program.

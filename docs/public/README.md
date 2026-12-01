@@ -7,6 +7,7 @@ Read them in this order before you change the code:
 2. [rules.md](rules.md): the rules for each change.
 3. [testing.md](testing.md): the tests, and how to check a change.
 4. [open_work.md](open_work.md): the known work that is not done.
+5. [executable.md](executable.md): how to build the program for users with no Python (Windows and Mac).
 
 The manual for the users of the tool is [../manual.md](../manual.md). It gives the questions, the keys, the
 results, the answers file, the folder map and the limits.

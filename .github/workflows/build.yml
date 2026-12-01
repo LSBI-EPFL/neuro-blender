@@ -1,0 +1,112 @@
+# Build the program for users with no Python: Windows, Mac with Apple Silicon and Mac with Intel.
+# docs/public/executable.md tells how it works.
+#   - Start by hand: Actions page > "Build the program" > "Run workflow". The ZIP files go to the run page.
+#   - Start with a tag:  git tag v1.0.0   then   git push origin v1.0.0
+#     The ZIP files then also go to a new release page.
+name: Build the program
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - computer: windows-latest
+            zip: NeuroBlender-Windows.zip
+          - computer: macos-latest          # Apple Silicon (arm64)
+            zip: NeuroBlender-Mac-AppleSilicon.zip
+          - computer: macos-15-intel        # Intel (x64)
+            zip: NeuroBlender-Mac-Intel.zip
+    runs-on: ${{ matrix.computer }}
+    defaults:
+      run:
+        shell: bash -el {0}                 # a login shell: it activates the conda environment
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Make the conda environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          environment-file: environment.yml
+          activate-environment: neuro-blender
+          miniforge-version: latest
+
+      - name: Install PyInstaller
+        run: conda install -y -c conda-forge pyinstaller
+
+      - name: Run the tests (no screen, no Blender)
+        run: python tests/run_all.py
+
+      - name: Build
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then export NEURO_BLENDER_VERSION="${GITHUB_REF_NAME#v}"; fi
+          cd packaging
+          pyinstaller --noconfirm neuro_blender.spec
+
+      - name: Start check (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # The window must open. An error at the start shows a window "Unhandled exception" instead.
+          $program = Start-Process -FilePath "packaging/dist/NeuroBlender/NeuroBlender.exe" -PassThru
+          Start-Sleep -Seconds 20
+          $program.Refresh()
+          $title = $program.MainWindowTitle
+          if (-not $program.HasExited) { Stop-Process -Id $program.Id -Force }
+          Write-Host "Window title after 20 s: '$title'"
+          if ($title -ne "Neuro Blender") { throw "The program did not open its window." }
+
+      - name: Start check (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          # The program must still run after 20 s. An error at the start stops it.
+          "packaging/dist/Neuro Blender.app/Contents/MacOS/NeuroBlender" &
+          program=$!
+          sleep 20
+          if kill -0 "$program" 2>/dev/null; then
+            kill "$program"
+            echo "The program runs after 20 s."
+          else
+            echo "The program stopped at the start."
+            exit 1
+          fi
+
+      - name: Make the ZIP file (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "packaging/dist/NeuroBlender" -DestinationPath "${{ matrix.zip }}"
+
+      - name: Make the ZIP file (Mac)
+        if: runner.os == 'macOS'
+        # ditto keeps the links and the signature inside the .app folder. A usual ZIP tool breaks them.
+        run: ditto -c -k --keepParent "packaging/dist/Neuro Blender.app" "${{ matrix.zip }}"
+
+      - name: Upload the ZIP file to the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.zip }}
+          path: ${{ matrix.zip }}
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                       # to make the release page
+    steps:
+      - name: Get the ZIP files of the builds
+        uses: actions/download-artifact@v4
+        with:
+          path: zips
+          merge-multiple: true
+
+      - name: Make the release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" zips/*.zip --repo "$GITHUB_REPOSITORY" --title "Neuro Blender $GITHUB_REF_NAME" --generate-notes
