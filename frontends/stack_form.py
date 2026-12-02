@@ -190,6 +190,15 @@ class StackForm:
         self.open_index = min(index, len(self.layers) - 1)
         self.build()
 
+    def move_layer(self, index, step):
+        """Move a layer one place up (step = 1) or down (step = -1) in the stack. Its answers move with it."""
+        other = index + step
+        self.layers[index], self.layers[other] = self.layers[other], self.layers[index]
+        self.colours[index], self.colours[other] = self.colours[other], self.colours[index]
+        self.errors = {}
+        self.open_index = other
+        self.build()
+
     def open(self, index):
         if index != self.open_index:
             self.open_index = index
@@ -287,9 +296,16 @@ class StackForm:
                                     fg=TAUPE, bg=WHITE)
         self.header_name.pack(side="left", padx=(px(10), 0))
         if len(self.layers) > 1:
-            remove = tk.Label(top, text="Remove layer", font=font["small"], fg=GREY_ON_WHITE, bg=WHITE, cursor="hand2")
-            remove.pack(side="right")
-            remove.bind("<Button-1>", lambda e: self.remove_layer(index))
+            # Pack from the right: "Move up   Move down   Remove layer".
+            actions = [("Remove layer", lambda e: self.remove_layer(index))]
+            if index > 0:
+                actions.append(("Move down", lambda e: self.move_layer(index, -1)))
+            if index < len(self.layers) - 1:
+                actions.append(("Move up", lambda e: self.move_layer(index, 1)))
+            for text, command in actions:
+                action = tk.Label(top, text=text, font=font["small"], fg=GREY_ON_WHITE, bg=WHITE, cursor="hand2")
+                action.pack(side="right", padx=(px(14), 0))
+                action.bind("<Button-1>", command)
 
         grid = tk.Frame(body, bg=WHITE)
         grid.pack(fill="x", pady=(px(6), 0))

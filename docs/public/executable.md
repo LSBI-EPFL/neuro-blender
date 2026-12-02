@@ -93,7 +93,7 @@ Result:
   above. The code version has the same error with an empty `my_designs`. Fixed, with a new window test.
 - The second run gave the image.
 
-## Phase 5: GitHub Actions workflow (file written; the first run comes after the push)
+## Phase 5: GitHub Actions workflow (done)
 
 1. Write `.github/workflows/build.yml`. One job for each computer type:
    - `windows-latest`: Windows.
@@ -110,10 +110,13 @@ Result:
 3. Start: by hand on the Actions page (`workflow_dispatch`), and for each tag `v*`.
 4. A tag also makes a GitHub release with the ZIP files.
 
+Result (2026-12-02): all 3 jobs green; tests 139/139 on each computer. ZIP sizes: Windows 51 MB, Apple Silicon
+62 MB, Intel 72 MB.
+
 Checks: the user pushes. All jobs are green. The ZIP file names are `NeuroBlender-Windows.zip`,
 `NeuroBlender-Mac-AppleSilicon.zip` and (if built) `NeuroBlender-Mac-Intel.zip`.
 
-## Phase 6: Mac test
+## Phase 6: Mac test (not done: no Mac user. The automatic start check on the GitHub Mac computers passed.)
 
 1. A Mac user downloads `NeuroBlender-Mac-AppleSilicon.zip` from the run and opens it.
 2. The first start: macOS blocks the program because it has no Apple signature.
@@ -133,10 +136,11 @@ Checks: the user pushes. All jobs are green. The ZIP file names are `NeuroBlende
 6. `environment.yml`: OpenBLAS and `matplotlib-base` (phase 3). `requirements.txt`: no change, because pip gives
    neither MKL nor Qt. PyInstaller is for builds only: it is in neither file. The workflow installs it.
 
-## Phase 8: first release
+## Phase 8: first release (done: v1.0.1)
 
 1. The user commits and pushes all changes.
-2. The user makes the tag and pushes it: `git tag v1.0.0`, then `git push origin v1.0.0`.
+2. The user makes the tag and pushes it: `git tag v1.0.1`, then `git push origin v1.0.1`.
+   (`v1.0.0` was an old tag on an earlier commit.)
 3. Check: the release page has the ZIP files.
 4. Check: the README download link opens the release page.
 

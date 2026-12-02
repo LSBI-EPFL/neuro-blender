@@ -82,6 +82,8 @@ PI = {"name": "Bottom PI", "type": "encapsulation", "shape": "OUTLINE", "materia
       "openings": "none", "cleave": "yes"}
 TRACKS = {"name": "Tracks", "type": "tracks", "shape": "METAL", "materials": "Ti 20 nm, Au 200 nm",
           "colours": "#8c857b, #e3b04b", "surface": "shiny"}
+TOP_PI = {"name": "Top PI", "type": "encapsulation", "shape": "OUTLINE", "materials": "PI 5 um", "colours": "#d99a2b",
+          "openings": "OPENINGS", "cleave": "yes"}
 
 
 def form_value(name, value):
@@ -114,6 +116,21 @@ def page_form():
 def page_value(key, value):
     def act(app):
         app.form.fields[key].variable.set(value)
+    return act
+
+
+def click_form_text(text):
+    """Click the text (a tk.Label with a click binding) with this text in the form of step 3."""
+    def act(app):
+        app.root.update()
+        stack = list(app.form.scroll.inner.winfo_children())
+        while stack:
+            widget = stack.pop(0)
+            if isinstance(widget, window.tk.Label) and widget.cget("text") == text:
+                widget.event_generate("<Button-1>", when="now")
+                return
+            stack += widget.winfo_children()
+        raise AssertionError(f"No text '{text}' in the form")
     return act
 
 
@@ -193,6 +210,17 @@ TESTS = [
      [PI, dict(TRACKS, colours="#8c857b, #123456"),
       {"name": "Coating", "type": "electrode coating", "shape": "METAL", "materials": "Au 200 nm",
        "colours": "#123456", "surface": "shiny"}]),
+    ("stack form: a forgotten layer: add it on top, then Move down puts it under the top layer",
+     lambda: stack_form(PI, TOP_PI),
+     [form_do("add_layer"), form_value("name", "Tracks"), form_value("type", "tracks"), form_value("shape", "METAL"),
+      form_value("materials", "Ti 20 nm, Au 200 nm"),
+      lambda app: app.form.colours[2].update(Ti="#8c857b", Au="#e3b04b"), click_form_text("Move down"),
+      press("Next")],
+     [PI, TRACKS, TOP_PI]),
+    ("stack form: Move up moves the open layer one place up, with its answers",
+     lambda: stack_form(PI, TOP_PI, TRACKS),
+     [form_do("open", 1), click_form_text("Move up"), press("Next")],
+     [PI, TRACKS, TOP_PI]),
     ("stack form: Back goes back", lambda: stack_form(PI, TRACKS), [press("Back")], "GoBack"),
     ("drop: the window takes dropped files (package tkinterdnd2)", lambda: ui.ask("Drop?", "", ""),
      [answer_can_drop], "yes"),

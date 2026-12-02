@@ -239,7 +239,9 @@ After each layer, the tool shows a drawing of the stack in your colours.
 
 In the window, step 3 is one form: one line for each layer, top layer first. Click a line to open its values,
 change a value, then click **Next**. **+ Add a layer on top** adds a layer with the values of the layer under it as
-defaults. The drawing of the stack on the right changes at once and marks the open layer in red.
+defaults. On the open layer, **Move up** and **Move down** move the layer one place in the stack, and
+**Remove layer** removes it. If you forgot a layer, add it on top, then move it down to its place. The drawing of
+the stack on the right changes at once and marks the open layer in red.
 
 Rules for the stack:
 - The stack must have at least one tracks layer.
@@ -461,6 +463,7 @@ tests/
   run_all.py                  runs all the tests and shows one result: python tests/run_all.py (--all: also window, image)
   window_drawing.py           draws a window into an image from its widgets (no screen capture), for test_window.py
 docs/                         the documents: this manual
+  images/                     the image of the README (a render of the test design)
   public/                     the guides for developers who change the code (executable.md: build the program)
   private/                    notes that stay on your computer (not in the published repository)
 my_designs/                   put your mask files here (optional; the tool makes this folder; the program:

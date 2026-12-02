@@ -1,5 +1,9 @@
 # Neuro Blender
 
+<p align="center">
+  <img src="docs/images/linear_probe.png" alt="Exploded view of a test probe, made by Neuro Blender" width="100%">
+</p>
+
 Neuro Blender makes an exploded-view image of a thin-film implant from its mask file (DXF or GDS) and your
 answers to a series of questions. Blender (a free 3D program) renders the image. The tool has a window (GUI) and
 the same questions in the terminal (TUI).
@@ -30,7 +34,7 @@ There are 2 ways:
 - **Way 2: install from the code.** This needs Python and some commands. Use it if you want to get each update with
   one command, or to use the tool in the terminal.
 
-### Way 1: download the program
+### Way 1: download the program (recommended)
 
 1. Install **Blender** from https://www.blender.org/download. Use the default settings.
 2. Open the [latest release page](https://github.com/LSBI-EPFL/neuro-blender/releases/latest). Download the ZIP file
@@ -64,8 +68,8 @@ In the commands below, replace `path_of_your_choice` with the folder where you w
 1. Install **Blender** from https://www.blender.org/download. Use the default settings.
 2. Install **Miniconda** (or Anaconda) from https://www.anaconda.com/download. Use the default settings. It
    installs Python.
-3. Recommended: install **Git** from https://git-scm.com/downloads. Git downloads the tool with one command, and
-   it gets each update of the tool with one command (see [Update the tool](#5-update-the-tool)).
+3. Recommended: install **Git** from https://git-scm.com/downloads. With Git, you can retrieve updates easily
+   with `git pull` (see [Update the tool](#5-update-the-tool)).
 
 #### 2. Download Neuro Blender
 
