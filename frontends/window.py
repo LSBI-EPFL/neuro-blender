@@ -171,6 +171,10 @@ def ask_colour(question, default=None):
     return _ask("ask_colour", question, default)
 
 
+def ask_angles(faces, default):
+    return _ask("ask_angles", faces, default)
+
+
 def edit_stack(layers, make_questions, problems, open_layer=None):
     return _ask("edit_stack", layers, make_questions, problems, open_layer)
 
@@ -394,6 +398,7 @@ class App:
         log_frame = self.log_frame = tk.Frame(middle, bg=WHITE)
         log_frame.pack(fill="both", expand=True)
         self.middle, self.form, self.drawer, self.images_title = middle, None, None, ""
+        self.device_view = None                           # the 3D view of "My own angles" (frontends/camera_view.py)
         self.log = tk.Text(log_frame, wrap="word", bg=WHITE, fg=TAUPE, font=font["body"], bd=0, padx=px(18),
                            pady=px(12), highlightthickness=0, cursor="arrow", spacing1=px(2), spacing3=px(2))
         bar = ttk.Scrollbar(log_frame, orient="vertical", command=self.log.yview)
@@ -769,6 +774,7 @@ class App:
     def no_question(self, text):
         """No question is open: the back end works. Show what it does."""
         self.close_form()
+        self.close_device_view()
         self.reply = None
         self.keys = {}
         self.wheel_target = None
@@ -815,6 +821,107 @@ class App:
                            show=lambda result: ", ".join(str(v) for v in result.values()))
         self.q_title.pack_forget()                         # the form has its own title
         self.wheel_target = self.form.scroll
+
+    def do_ask_angles(self, faces, default, reply):
+        """The view of the device: a 3D drawing in the image pane. Drag it with the mouse to turn the device. The
+        two fields (turn and height) follow the drawing, and a typed angle turns the drawing."""
+        from frontends.camera_view import DRAG, DeviceView, clamp
+        self.clear_body()
+        px, font = self.px, self.font
+        view = self.device_view = DeviceView(faces)
+        state = {"angles": clamp(*default), "start": None, "pending": False}
+        fields = {}
+        grid = tk.Frame(self.q_body, bg=PANEL)
+        grid.pack(fill="x")
+        for row, (name, text) in enumerate((("turn", "Turn around device (degrees, -180 to 180)"),
+                                            ("height", "Height above device (degrees, 0 to 90)"))):
+            tk.Label(grid, text=text, font=font["body"], fg=TAUPE, bg=PANEL, anchor="w").grid(
+                row=row, column=0, sticky="w", pady=px(3))
+            entry = tk.Entry(grid, width=6, font=font["option"], relief="solid", bd=1, fg=TAUPE, justify="right",
+                             highlightthickness=1, highlightcolor=RED, highlightbackground=PERLE)
+            entry.grid(row=row, column=1, sticky="e", padx=(px(12), 0), pady=px(3), ipady=px(2))
+            fields[name] = entry
+        grid.grid_columnconfigure(0, weight=1)
+
+        def show_angles():
+            for name, value in zip(("turn", "height"), state["angles"]):
+                if fields[name].get() != str(value):
+                    fields[name].delete(0, "end")
+                    fields[name].insert(0, str(value))
+
+        def typed():
+            """A field changed: two good numbers turn the drawing."""
+            try:
+                angles = int(fields["turn"].get()), int(fields["height"].get())
+            except ValueError:
+                return
+            if -180 <= angles[0] <= 180 and 0 <= angles[1] <= 90 and angles != state["angles"]:
+                state["angles"] = angles
+                redraw()
+
+        def redraw():
+            """Draw again at the next idle moment (one drawing for many mouse events)."""
+            if not state["pending"]:
+                state["pending"] = True
+                self.root.after_idle(draw_now)
+
+        def draw_now():
+            state["pending"] = False
+            if self.device_view is view:
+                self.draw_image()
+
+        def drawer(canvas, width):
+            height = canvas.winfo_height()
+            if width < 20 or height < 20:
+                return
+            from PIL import ImageTk
+            self.photo = ImageTk.PhotoImage(view.image(width, height, *state["angles"]).convert("RGB"))
+            canvas.create_image(width / 2, height / 2, image=self.photo)
+            canvas.create_text(px(12), height - px(10), anchor="sw", text="Drag to turn the device.",
+                               font=font["small"], fill=GREY_ON_WHITE)
+
+        def press(event):
+            state["start"] = (event.x, event.y, *state["angles"])
+
+        def drag(event):
+            if state["start"] is None:
+                return
+            x, y, turn, height = state["start"]
+            # Drag right: the device turns right (the camera goes left). Drag down: the camera goes up.
+            state["angles"] = clamp(turn - DRAG * (event.x - x), height + DRAG * (event.y - y))
+            show_angles()
+            redraw()
+
+        for entry in fields.values():
+            entry.bind("<KeyRelease>", lambda e: typed())
+        self.canvas.bind("<ButtonPress-1>", press)
+        self.canvas.bind("<B1-Motion>", drag)
+        self.canvas.configure(cursor="fleur")
+        show_angles()
+        self.show_drawing("Your view", drawer)
+
+        def get():
+            try:
+                turn, height = int(fields["turn"].get()), int(fields["height"].get())
+            except ValueError:
+                return Error("Type whole numbers: turn -180 to 180, height 0 to 90.")
+            if not (-180 <= turn <= 180 and 0 <= height <= 90):
+                return Error("Type whole numbers: turn -180 to 180, height 0 to 90.")
+            return turn, height
+        self.open_question("Turn the device to the view that you want.",
+                           "Drag the device on the right, or type the angles. 0 = from side, 90 = from tip.",
+                           reply, get, show=lambda angles: f"turn {angles[0]}, height {angles[1]}")
+        self.keys = {}
+
+    def close_device_view(self):
+        """Close the 3D view: the images come back in the image pane."""
+        if self.device_view is None:
+            return
+        self.device_view, self.drawer = None, None
+        self.canvas.unbind("<ButtonPress-1>")
+        self.canvas.unbind("<B1-Motion>")
+        self.canvas.configure(cursor="")
+        self.show_images(self.images, self.images_title)
 
     def close_form(self):
         """Close the form: the messages come back in the middle pane, the images in the image pane."""

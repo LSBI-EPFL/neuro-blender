@@ -344,11 +344,13 @@ check("thickness: the thickest layer has the largest drawn thickness", abs(pi - 
 # ── a stack that breaks a rule is refused in step 3, at the answer ──
 from backend import step3_layer_questions
 
-check("stack rules: a stack with no tracks layer is a problem",
-      step3_layer_questions.check_stack([dict(type="encapsulation")]) != [])
-stack_answers = {"layer 1 name": "PI", "layer 1 type": "encapsulation", "layer 1 shape": "OUTLINE",
-                 "layer 1 materials": "PI 5 um", "layer 1 colours": "#d99a2b", "layer 1 openings": "none",
-                 "layer 1 cleave": "yes", "layer 1 has a layer on top": "no"}           # saved: no tracks layer
+check("stack rules: a stack with no tracks layer is good (example: a PDMS sheet with openings)",
+      step3_layer_questions.check_stack([dict(type="encapsulation"), dict(type="encapsulation")]) == [])
+check("stack rules: a stack of electrode coatings only is a problem",
+      step3_layer_questions.check_stack([dict(type="electrode coating")]) != [])
+stack_answers = {"layer 1 name": "Coating", "layer 1 type": "electrode coating", "layer 1 shape": "OUTLINE",
+                 "layer 1 materials": "Pt 1 um", "layer 1 colours": "#c9c7c2", "layer 1 surface": "shiny",
+                 "layer 1 has a layer on top": "no"}                                   # saved: coatings only
 asked = []
 
 
@@ -370,7 +372,7 @@ try:
 except AskedAgain as question:
     refused = str(question)
 check("stack rules: step 3 shows the problem and asks 'Add a layer on top?' again",
-      refused == "Add a layer on top?" and any("No tracks layer" in w for w in asked))
+      refused == "Add a layer on top?" and any("Only electrode coatings" in w for w in asked))
 answers.PREVIOUS.clear()
 
 # ── labels: the label column is wide enough for the longest label ──
@@ -396,6 +398,8 @@ for layer, cleave in zip(layers, ("yes", None, "yes")):
     if cleave:
         layer["cleave"] = cleave
 check("cleave: the layer below bends down, the layer above bends up", bend_groups(layers) == {0: (1, -1), 2: (1, 1)})
+sheet = [dict(type="encapsulation", cleave="yes"), dict(type="encapsulation", cleave="yes")]
+check("cleave, no tracks layer: the bottom layer stays flat, the layer above bends up", bend_groups(sheet) == {1: (1, 1)})
 
 # ── the encapsulation on the tracks fills the space around the tracks ──
 area, track = box(0, 0, 10, 4), box(2, 1.5, 8, 2.5)
@@ -483,6 +487,19 @@ check("round edges: the openings get 0.1 x the drawn thickness (at most the radi
       all(abs(o["round_openings"] - min(o["round"], LOOK["round_openings"] * (o["z1"] - o["z0"]))) < 1e-12
           for o in scene_old["objects"])
       and any(o["round_openings"] < o["round"] for o in scene_old["objects"]))
+no_tracks = [layer for layer in look_layers if layer["type"] != "tracks"]
+scene_sheet = build_scene(device, no_tracks, look_stack, "electrodes", "yes", 9, 0, 20)
+bottom_rows = [o for o in scene_sheet["objects"] if o["layer"] == 0]
+check("no tracks layer: the scene builds; the bottom layer stays flat, a cleaved layer above it bends up",
+      bottom_rows and not any("bend" in o for o in bottom_rows)
+      and any(o.get("bend", {}).get("angle", 0) > 0 for o in scene_sheet["objects"]))
+from backend.step4_build_scene import camera_preview
+preview_faces = camera_preview(scene_old)
+tip_heights = [p[2] for f in preview_faces for p in f["points"] if p[1] > scene_old["hinge"] + 0.9 * (
+    scene_old["region"][1] - scene_old["hinge"])]
+check("3D preview: one face for each shape; the cleaved layers bend (the tip has heights far from the flat layers)",
+      len(preview_faces) >= len(scene_old["objects"]) and tip_heights
+      and max(tip_heights) - min(tip_heights) > 10 * max(o["z1"] for o in scene_old["objects"]))
 check("look: a thickness change gives a new shape key",
       shape_answers([dict(look_layers[0], materials=[dict(look_layers[0]["materials"][0], thickness=9.0)])])
       != shape_answers(look_layers[:1]))
@@ -515,13 +532,14 @@ s4.run_blender = saved_run_blender
 image_cache.clear()
 
 
-# ── the view question: the angles of the test views show only after "My own angles" ──
+# ── the view question: tick one or more views; the angles of the test views show only after "My own angles" ──
 class ViewFront:
-    def __init__(self, choice):
-        self.choice, self.paths = choice, []
+    def __init__(self, ticks):
+        self.ticks, self.paths, self.ticked = ticks, [], None
 
-    def ask_choice(self, question, help_text, options, default, details, side):
-        return self.choice
+    def ask_ticks(self, question, help_text, options, ticked, check, side):
+        self.ticked, self.refused = ticked, check([])
+        return self.ticks
 
     def ask_text(self, question, help_text, default, check_function):
         return "45" if question.startswith("Turn") else "13"
@@ -540,16 +558,39 @@ def fake_choices(blender, scene, test_scene, tests, choices_file, *args, **kwarg
 
 saved_render_choices, s4.render_choices = s4.render_choices, fake_choices
 answers.PREVIOUS.clear()
-for choice, expected_angles, expected_file in (("5", (45, 13), True), ("2", (32, 35), False)):
+for ticks, expected_angles, expected_file in ((["own"], [(45, 13)], True), (["2"], [(32, 35)], False),
+                                              (["1", "3", "own"], [(32, 11), (0, 4), (45, 13)], True)):
     with tempfile.TemporaryDirectory() as temp:
-        view_front = ViewFront(choice)
+        view_front = ViewFront(ticks)
         ui.use(view_front)
-        result = s4.ask_view({}, "blender", temp)
-        check(f"view question: choice {choice} gives {expected_angles}; the image with the angles "
+        result = s4.ask_views({}, "blender", temp)
+        check(f"view question: ticks {ticks} give {expected_angles}; the image with the angles "
               f"{'shows' if expected_file else 'does not show'}",
               result == expected_angles and ("5_view_angles.png" in view_front.paths) == expected_file
               and os.path.exists(os.path.join(temp, "5_view_angles.png")) == expected_file)
+check("view question: no tick is refused", bool(view_front.refused))
+answers.PREVIOUS["render camera turn and height"] = "32, 35; 50, 20"
+with tempfile.TemporaryDirectory() as temp:
+    view_front = ViewFront(["2"])
+    ui.use(view_front)
+    s4.ask_views({}, "blender", temp)
+check("view question: the old views are the ticks at the start (view 2, and my own angles for 50, 20)",
+      view_front.ticked == ["2", "own"])
+answers.PREVIOUS.clear()
 s4.render_choices = saved_render_choices
+check("views: the answer text keeps the angles of each view",
+      answers.parse_cameras(answers.format_cameras([(32, 11), (-30, 20)])) == [(32, 11), (-30, 20)])
+check("views: file names = the name of the view, or its angles",
+      s4.view_name(32, 11) == "front_low" and s4.view_name(70, 15) == "from_the_tip"
+      and s4.view_name(50, 20) == "turn_50_height_20")
+with tempfile.TemporaryDirectory() as temp:
+    views_file = os.path.join(temp, "stack.yaml")
+    answers.write_stack(views_file, {"render camera turn and height": "32, 11; 0, 4"})
+    two = answers.read_stack(views_file).get("render camera turn and height")
+    answers.write_stack(views_file, {"render camera turn and height": "32, 11"})
+    one = open(views_file, encoding="utf8").read()
+check("views: stack.yaml keeps 2 views (cameras), and 1 view in the old form (camera)",
+      two == "32, 11; 0, 4" and "camera:" in one and "cameras:" not in one)
 
 
 # ── the dashed lines: one choice (none, 6, all), no test images ──
@@ -747,7 +788,7 @@ outline = [default for q, default in front.asked if q.startswith("Which mask lay
 check("going to a step: step 2 asks its questions again, with the old answer as default", outline == ["OUTLINE"])
 check("going to a step: in the terminal, step 3 keeps its answers (no layer question)", "Name?" not in questions)
 check("going to a step: the later step 4 asks its questions again (view, dashed lines, labels)",
-      "From which view do you want to see the device?" in questions
+      "From which views do you want to see the device?" in questions
       and "Dashed lines from the electrodes to the coatings?" in questions and "Show labels?" in questions)
 check("going to a step: then the tool goes on to the next open question", questions[-1] == "Image quality?")
 check("going to a step: step 4 asks which files to keep (ticked: the old answer)",
@@ -817,10 +858,10 @@ check("one way to move: a click on step 3 at the start opens the stack form; the
       front.forms[:1] == ["stack"] and answers.read_stack(stack_file).get("layer 4 openings") ==
       "OPENINGS_ELECTRODES, OPENINGS_PADS")
 check("one way to move: after the stack form, step 4 asks again (page form, view, dashed lines)",
-      front.forms == ["stack", "page"] and "From which view do you want to see the device?" in questions
+      front.forms == ["stack", "page"] and "From which views do you want to see the device?" in questions
       and "Dashed lines from the electrodes to the coatings?" in questions)
 check("one way to move: the old view answer is the default of the view question",
-      [d for q, d in front.asked if q.startswith("From which view")] == ["1"])
+      [d for q, d in front.asked if q.startswith("From which view")] == [["1"]])
 
 # The window: "Change some answers", then step 3: the same as a click on step 3. Back from "Which step?": the menu.
 yaml.safe_dump(data, open(stack_file, "w", encoding="utf8"), sort_keys=False)
@@ -859,7 +900,7 @@ step4_build_scene.render_choices = saved_render_choices
 questions = [q for q, _ in front.asked]
 check("go to step 3 from 'Image quality?': stack form, then all the step 4 questions, then 'Image quality?'",
       front.forms == ["stack", "page"] and questions[-6:] == [
-          "From which view do you want to see the device?",
+          "From which views do you want to see the device?",
           "Dashed lines from the electrodes to the coatings?", "Show labels?", "Background?",
           "Which files do you want to keep?", "Image quality?"])
 check("go to step 3: the answers of step 4 stay the same when the user keeps the defaults",
@@ -1026,6 +1067,17 @@ with tempfile.TemporaryDirectory() as temp:
     ui.use(ScriptedFront([]))
     flow.keep_or_archive(project, os.path.join(project, "stack.yaml"))
     check("old results: no result files, no question", ui._front.asked == [])
+
+with tempfile.TemporaryDirectory() as temp:
+    project = project_with_results(temp)
+    for name in ("5_render_front_low.png", "5_render_front_low.blend", "5_render_front_low_points.json",
+                 "6_exploded_view_front_low.png", "6_exploded_view_turn_50_height_20.png"):
+        open(os.path.join(project, name), "w").close()
+    flow.remove_unkept(project, "render")
+    check("keep files, more views: the final image and the render of each view stay; the Blender files go",
+          sorted(n for n in os.listdir(project) if n[0] in "56") == [
+              "5_render.png", "5_render_front_low.png", "6_exploded_view.png", "6_exploded_view_front_low.png",
+              "6_exploded_view_turn_50_height_20.png"])
 
 with tempfile.TemporaryDirectory() as temp:
     project = project_with_results(temp)

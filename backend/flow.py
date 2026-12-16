@@ -152,8 +152,14 @@ def project_folder_for(mask_file):
 # The result files of the tool in a project folder: their names start with the number of the step (1_ to 6_). Other
 # files in the folder (the answers, mask_file.txt, the archive, files of the user) are never moved or deleted.
 RESULT_NAME = re.compile(r"[1-6]_")
-FINAL_IMAGE = "6_exploded_view.png"
-KIND_OF_FILE = {"5_render.png": "render", "5_render.blend": "blender"}   # all other result files: "steps"
+FINAL_IMAGE = re.compile(r"6_exploded_view(_[\w-]+)?\.png$")   # one view: 6_exploded_view.png; more: _<view>
+KIND_OF_FILE = {re.compile(r"5_render(_[\w-]+)?\.png$"): "render",
+                re.compile(r"5_render(_[\w-]+)?\.blend$"): "blender"}   # all other result files: "steps"
+
+
+def kind_of_file(name):
+    """The kind of a result file: "render", "blender" or "steps" (the kinds of the files to keep)."""
+    return next((kind for pattern, kind in KIND_OF_FILE.items() if pattern.match(name)), "steps")
 
 
 def result_files(folder):
@@ -195,7 +201,7 @@ def remove_unkept(folder, keep):
     The final image and the answers always stay."""
     kinds = set(answers.split_layers(keep))
     for name in result_files(folder):
-        if name == FINAL_IMAGE or KIND_OF_FILE.get(name, "steps") in kinds:
+        if FINAL_IMAGE.match(name) or kind_of_file(name) in kinds:
             continue
         path = os.path.join(folder, name)
         try:
@@ -412,7 +418,7 @@ def run_steps(mask_file, stack, stack_file, project_folder, go_to=None):
         lambda: step2_pick_device.run(results[0], stack, project_folder),
         lambda: step3_layer_questions.run(results[1], stack, project_folder),
         lambda: step4_build_scene.run(results[1], results[2], stack, project_folder, PROJECTS),
-        lambda: step5_labels.run(*results[3], project_folder),
+        lambda: step5_labels.run_all(results[3], project_folder),
     ]
     number = 0
     while number < len(steps):
@@ -449,9 +455,10 @@ def run_steps(mask_file, stack, stack_file, project_folder, go_to=None):
 
     # The results, after the image of step 5: the Blender file (the 3D scene, to change in Blender), the answers.
     remove_unkept(project_folder, stack.get("render keep files", "render, blender, steps"))
-    blend_file = os.path.splitext(results[3][1])[0] + ".blend"
-    if os.path.exists(blend_file):
-        ui.show_path("Blender file:", blend_file)
+    for _, image_file, _ in results[3]:                    # one Blender file for each view
+        blend_file = os.path.splitext(image_file)[0] + ".blend"
+        if os.path.exists(blend_file):
+            ui.show_path("Blender file:", blend_file)
     ui.show_path("Answers saved in:", stack_file)
     return results[4]
 

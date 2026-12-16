@@ -9,6 +9,8 @@ Each layer has one type:
   - encapsulation:     a polymer layer (PI, PDMS, parylene). It can have openings, and it can be cleaved.
                        In the exploded view, a cleaved layer bends away from the tracks:
                        below the tracks it bends down, above the tracks it bends up.
+                       A stack with no tracks layer (example: a PDMS sheet with openings) is good: its bottom
+                       layer stays flat, and the cleaved layers above it bend up.
   - tracks:            the metal lines from the electrodes to the pads. They stay flat.
   - electrode coating: material on the electrodes only. It floats above the electrodes.
 
@@ -173,9 +175,10 @@ def check_stack(layers):
     """Return a list of problems in the stack (texts). An empty list = no problem."""
     problems = []
     kinds = [layer["type"] for layer in layers]
-    if "tracks" not in kinds:
-        problems.append("No tracks layer. Cleave needs tracks as centre.")
-    else:
+    # A stack with no tracks layer is good (example: a PDMS sheet with openings). Its bottom layer stays flat.
+    if all(k == "electrode coating" for k in kinds):
+        problems.append("Only electrode coatings. Add a layer below the coatings.")
+    if "tracks" in kinds:
         last_track = max(i for i, k in enumerate(kinds) if k == "tracks")
         first_track = min(i for i, k in enumerate(kinds) if k == "tracks")
         if any(k != "tracks" for k in kinds[first_track:last_track + 1]):

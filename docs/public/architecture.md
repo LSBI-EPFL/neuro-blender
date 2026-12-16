@@ -6,7 +6,7 @@
 |---|---|---|
 | Back end | `backend/` | All the logic: the steps, the questions, the checks, the answers, the geometry, Blender. |
 | Link | `backend/ui.py` | The only link between the back end and a front end. |
-| Window (GUI) | `frontends/window.py`, `forms.py`, `stack_form.py`, `colour_window.py` | Shows the messages and the questions with Tkinter. |
+| Window (GUI) | `frontends/window.py`, `forms.py`, `stack_form.py`, `camera_view.py`, `colour_window.py` | Shows the messages and the questions with Tkinter. |
 | Terminal (TUI) | `frontends/terminal.py` | Shows the same messages and questions with rich and questionary. |
 | Start | `main.py` | Selects the front end with `ui.use()` and starts `flow.run()`. |
 | Double-click start | `Neuro Blender (Windows).bat`, `Neuro Blender (Mac).command` | Find conda, activate the environment `neuro-blender`, run `main.py`. The Windows file uses `pythonw` (no terminal window), so the window code must not write to the terminal. |
@@ -60,6 +60,9 @@ The same `Question` objects serve both front ends:
 - The window shows a form when `ui.shows_forms()` is true:
   - Step 3: `ui.edit_stack()` opens `frontends/stack_form.py`, with one card for each layer.
   - Step 4: `answer_page()` calls `ui.ask_page()`, which opens `PageForm` in `frontends/forms.py`.
+  - Step 4, "My own angles": `ui.ask_angles()` shows a 3D drawing of the device (`frontends/camera_view.py`).
+    The user turns it with the mouse. `step4_build_scene.camera_preview()` gives the 3D faces, bent with
+    `blender_protocol.BendPath`, the same bend math as Blender. The terminal asks the 2 angles as numbers.
 - Steps 1 and 2 ask one question at a time in both front ends, because each question needs the result of the
   question before it.
 

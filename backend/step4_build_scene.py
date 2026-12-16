@@ -2,7 +2,8 @@
 Step 4: prepare the 3D scene and render it with Blender.
 
   1. Ask which part of the device to show (the electrodes, or the whole device), the cleave angle, the space
-     between the layers, the view, and the image quality (a quick preview, the final image, or a large image).
+     between the layers, the views (one or more), and the image quality (a quick preview, the final image, or a
+     large image).
   2. Turn the device so that its long side is along y and the electrodes are at the far end (+y).
   3. Make the 2D shape of each layer: its DXF shape, minus its openings.
   4. Calculate the drawn thickness of each layer, and how the cleaved layers bend.
@@ -12,7 +13,8 @@ Step 4: prepare the 3D scene and render it with Blender.
   5. Write all of this into 5_scene.json, and run Blender with backend/blender_render.py.
 
 Blender writes 5_render.png (the device on a transparent background) and 5_render_points.json
-(the image position of each layer, for the labels of step 5).
+(the image position of each layer, for the labels of step 5). With more than one view: one render for each view,
+and the name of the view at the end of each file name (5_render_front_low.png).
 """
 import copy
 import json
@@ -344,15 +346,22 @@ def without_slivers(polygons, radius):
     return out
 
 
+def centre_rows(layers):
+    """The layers that stay flat in the middle of the exploded view: the tracks layers. A stack with no tracks
+    layer (example: a PDMS sheet with openings) uses its bottom layer (not a coating) as the centre."""
+    rows = [i for i, layer in enumerate(layers) if layer["type"] == "tracks"]
+    return rows or [min(i for i, layer in enumerate(layers) if layer["type"] != "electrode coating")]
+
+
 def bend_groups(layers):
     """Find how each encapsulation layer bends.
 
-    Go out from the tracks (up for the layers above, down for the layers below). A cleaved layer starts a
-    new group: it opens one cleave angle more than the group before it. A layer that is not cleaved stays
-    bonded to the group next to it (with no group: it stays flat with the tracks).
+    Go out from the centre (the tracks; see centre_rows): up for the layers above, down for the layers below.
+    A cleaved layer starts a new group: it opens one cleave angle more than the group before it. A layer that is
+    not cleaved stays bonded to the group next to it (with no group: it stays flat with the centre).
     Return {layer index: (group number, side)}; group number 0 = flat. side = +1 above, -1 below.
     """
-    track_rows = [i for i, layer in enumerate(layers) if layer["type"] == "tracks"]
+    track_rows = centre_rows(layers)
     first, last = min(track_rows), max(track_rows)
     groups = {}
     for side, rows in ((+1, range(last + 1, len(layers))), (-1, range(first - 1, -1, -1))):
@@ -435,9 +444,10 @@ def build_scene(device_layers, layers, stack, view, enlarge, cleave_angle, space
     gap = space * image_unit(layers, drawn)               # the space between two layers (mm)
 
     # The encapsulation layer on the tracks: the first layer above the tracks (not a coating), if it is an
-    # encapsulation layer. It fills the space around the tracks (see wrap_pieces).
-    last_track = max(i for i, layer in enumerate(layers) if layer["type"] == "tracks")
-    above = [i for i in range(last_track + 1, len(layers)) if layers[i]["type"] != "electrode coating"]
+    # encapsulation layer. It fills the space around the tracks (see wrap_pieces). With no tracks layer: no such layer.
+    track_rows = [i for i, layer in enumerate(layers) if layer["type"] == "tracks"]
+    above = [i for i in range(max(track_rows) + 1, len(layers)) if layers[i]["type"] != "electrode coating"] \
+        if track_rows else []
     wrap = above[0] if above and layers[above[0]]["type"] == "encapsulation" else None
     track_shapes, tracks_z0 = [], None
 
@@ -501,7 +511,8 @@ def build_scene(device_layers, layers, stack, view, enlarge, cleave_angle, space
 
     # Bending: each group bends around its hinge line. The hinge is on the face of the group that looks at the
     # tracks: the bottom face for a group above the tracks, the top face for a group below the tracks.
-    track_objects = [o for o in objects if o["kind"] == "tracks"]
+    # (With no tracks layer, the centre layer takes the place of the tracks: see centre_rows.)
+    track_objects = [o for o in objects if o["layer"] in centre_rows(layers)]
     tracks_bottom, tracks_top = track_objects[0]["z0"], track_objects[-1]["z1"]
     members = {}
     for o in objects:
@@ -674,10 +685,41 @@ def ask_guides(scene):
                          options, default=default, details={k: v for k, v in details.items() if k in options})
 
 
-def ask_view(scene, blender, project_folder, scene_key=None):
-    """Make a small test image of the device from each view, then ask the user to select one.
-    If this run made the test images of the same scene already (the user went back), keep them.
-    Return (turn, height) in degrees."""
+def camera_preview(scene, points_per_shape=160):
+    """The 3D shapes for the preview of the window, where the user turns the device with the mouse: the top face of
+    each object (each material of each layer), bent as in Blender (blender_protocol.BendPath). The openings are not
+    in the faces: the preview shows the angles, not the details. Return [dict(points=[(x, y, z)], colour, alpha)],
+    from the bottom object up."""
+    faces = []
+    length = scene["region"][1] - scene["region"][0]
+    for o in scene["objects"]:
+        bend = blender_protocol.BendPath(o["bend"]) if o.get("bend") else None
+        for polygon in o["polygons"]:
+            ring = Polygon(polygon["exterior"])
+            if ring.area <= 0:
+                continue
+            # Few points, but short edges: a long straight edge must bend with the layer.
+            ring = ring.simplify(ring.length / points_per_shape).segmentize(length / 40)
+            points = [(x, y, o["z1"]) for x, y in ring.exterior.coords]
+            if bend:
+                points = [bend.point(*p) for p in points]
+            faces.append(dict(points=points, colour=o.get("colour", "#cccccc"),
+                              alpha=1 - o.get("transparency", 0) / 100))
+    return faces
+
+
+def view_name(turn, height):
+    """The name of a view in the file names: "front_low" for one of the 4 views, else its angles."""
+    for v in VIEWS:
+        if (v["turn"], v["height"]) == (turn, height):
+            return v["name"].lower().replace(",", "").replace(" ", "_")
+    return f"turn_{turn}_height_{height}"
+
+
+def ask_views(scene, blender, project_folder, scene_key=None):
+    """Make a small test image of the device from each view, then ask the user to tick one or more views.
+    "My own angles" adds one view with the angles of the user. If this run made the test images of the same scene
+    already (the user went back), keep them. Return [(turn, height)] in degrees: one item for each view."""
     folder = os.path.join(project_folder, "5_views")
     os.makedirs(folder, exist_ok=True)
     views = [dict(v, file=os.path.join(folder, f"view_{n}.png")) for n, v in enumerate(VIEWS, start=1)]
@@ -689,19 +731,34 @@ def ask_view(scene, blender, project_folder, scene_key=None):
                    cache=("view images", scene_key))
     ui.show_path("4 test views:", choices_file)
 
+    presets = [(v["turn"], v["height"]) for v in VIEWS]
     options = {str(n): f"{n}  {v['name']}" for n, v in enumerate(VIEWS, start=1)}
-    details = {str(n): v["meaning"] for n, v in enumerate(VIEWS, start=1)}
-    options["5"] = "5  My own angles"
-    details["5"] = "Asks for 2 angles: turn around device, height above device."
-    # The old answer (after "change one part" or going back) is the default: its view, or "my own angles".
-    old = [int(v) for v in answers.PREVIOUS.get("render camera turn and height", "32, 11").split(",")]
-    default = next((str(n) for n, v in enumerate(VIEWS, start=1) if [v["turn"], v["height"]] == old), "5")
-    choice = ui.ask_choice("From which view do you want to see the device?", "", options, default=default,
-                           details=details)
-    if choice != "5":
-        view = VIEWS[int(choice) - 1]
-        return view["turn"], view["height"]
-    # My own angles: the same test images, now with the angles of each view under it (no new render).
+    options["own"] = "5  My own angles"
+    # The old answer (after "change one part" or going back) gives the ticks: its views, and "my own angles" for
+    # a view that is not one of the 4.
+    old = answers.parse_cameras(answers.PREVIOUS.get("render camera turn and height", "32, 11"))
+    ticked = [str(n) for n, angles in enumerate(presets, start=1) if angles in old]
+    own_old = next((angles for angles in old if angles not in presets), None)
+    if own_old:
+        ticked.append("own")
+    chosen = ui.ask_ticks("From which views do you want to see the device?",
+                          "Tick one or more. Each view gives one image.", options, ticked=ticked,
+                          check=lambda selected: None if selected else "Tick at least one view.")
+    cameras = [presets[int(c) - 1] for c in chosen if c != "own"]
+    if "own" in chosen:
+        own = ask_own_angles(scene, views, project_folder, own_old or old[0])
+        if own not in cameras:
+            cameras.append(own)
+    return cameras
+
+
+def ask_own_angles(scene, views, project_folder, old):
+    """Ask the 2 angles of one view (turn, height), in degrees. old = the default angles.
+    The window: the user turns a 3D drawing of the device with the mouse (ui.ask_angles).
+    The terminal: the test images of the 4 views show with their angles under them, as a reference (no new render),
+    and the user types the 2 angles."""
+    if ui.shows_forms():
+        return ui.ask_angles(camera_preview(scene), old)
     angles_file = os.path.join(project_folder, "5_view_angles.png")
     save_view_choices(views, angles_file, angles=True)
     ui.show_path("4 test views with their angles:", angles_file)
@@ -758,10 +815,8 @@ def render_questions(layers, has_electrodes, sites):
 
 
 def run(device_layers, layers, stack, project_folder, projects_folder):
-    """Do step 4. Return the scene description and the render image file."""
+    """Do step 4. Return [(scene description, render image file, final image file)]: one item for each view."""
     ui.header(4)
-    if not any(layer["type"] == "tracks" for layer in layers):
-        raise answers.Stop("Stack has no tracks layer. Start again and add tracks in step 3.")
     # With no coating layer, the tool finds the electrodes from the openings. When the openings come from more
     # than one mask layer (example: electrode openings and pad openings), the user selects the electrode openings.
     candidates = openings_layers(layers)
@@ -800,15 +855,16 @@ def run(device_layers, layers, stack, project_folder, projects_folder):
     check_blender_version(blender)
     ui.note(f"Blender: {blender}")
 
-    # The camera angles, saved as one line: "turn, height" (degrees).
+    # The camera angles of each view, saved as one line: "turn, height; turn, height" (degrees).
     def angles_valid(text):
-        values = text.split(",")
-        return (len(values) == 2 and whole_number_check(-180, 180)(values[0].strip()) is None
-                and whole_number_check(0, 90)(values[1].strip()) is None)
-    angles = answer(stack, "render camera turn and height", lambda: "%d, %d" % ask_view(scene, blender, project_folder, key),
+        parts = [part.split(",") for part in text.split(";")]
+        return bool(parts) and all(
+            len(values) == 2 and whole_number_check(-180, 180)(values[0].strip()) is None
+            and whole_number_check(0, 90)(values[1].strip()) is None for values in parts)
+    angles = answer(stack, "render camera turn and height",
+                    lambda: answers.format_cameras(ask_views(scene, blender, project_folder, key)),
                     is_valid=angles_valid)
-    turn, height = (int(v) for v in angles.split(","))
-    scene["camera"] = dict(turn=turn, height=height)
+    cameras = answers.parse_cameras(angles)
 
     # Three options for the image: the dashed guide lines (only with a coating), the labels and the background.
     if scene["coatings"] and scene["guides"]["centres"]:
@@ -838,9 +894,19 @@ def run(device_layers, layers, stack, project_folder, projects_folder):
                  "large": "Very large image (7680 x 4320): thin, close tracks stay sharp when you zoom in. "
                           "About 10 min with graphics card, up to 3 hours without."})
 
-    scene_file = os.path.join(project_folder, "5_scene.json")
-    with open(scene_file, "w", encoding="utf8") as f:
-        json.dump(scene, f)
-    image_file = os.path.join(project_folder, "5_render.png")
-    run_blender(blender, scene, scene_file, image_file, what="Rendering")
-    return scene, image_file
+    # One render for each view. One view: the usual file names (5_render.png). More views: the name of the view
+    # at the end of each file name (5_render_front_low.png, 6_exploded_view_front_low.png).
+    if len(cameras) > 1:
+        ui.note(f"{len(cameras)} views: {len(cameras)} renders, one after the other.")
+    renders = []
+    for number, (turn, height) in enumerate(cameras, start=1):
+        end = f"_{view_name(turn, height)}" if len(cameras) > 1 else ""
+        view_scene = dict(scene, camera=dict(turn=turn, height=height))
+        scene_file = os.path.join(project_folder, f"5_scene{end}.json")
+        with open(scene_file, "w", encoding="utf8") as f:
+            json.dump(view_scene, f)
+        image_file = os.path.join(project_folder, f"5_render{end}.png")
+        run_blender(blender, view_scene, scene_file, image_file,
+                    what="Rendering" + (f" view {number} of {len(cameras)}" if len(cameras) > 1 else ""))
+        renders.append((view_scene, image_file, os.path.join(project_folder, f"6_exploded_view{end}.png")))
+    return renders

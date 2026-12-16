@@ -10,6 +10,7 @@ main.py selects the front end with use().
 A front end gives these functions:
   display:    header, section, note, warn, success, show_path, show_table, stack_drawing, working, progress
   questions:  ask_text, ask_choice, ask_file, ask_yes_no, ask_ticks, ask_colour, pick_file
+  forms only: edit_stack, ask_page, ask_angles (the window; see shows_forms)
 The other questions of this file (ask, ask_number, ask_layer, ask_layers, ask_materials) use these functions, so
 that both front ends check the answers in the same way.
 
@@ -218,6 +219,13 @@ def ask_page(help_text, questions, values):
     """The questions of a page as one form (only a front end with forms). values = the saved answers {key:
     answer}. Return {key: answer} for the necessary questions."""
     return _front.ask_page(help_text, questions, values)
+
+
+def ask_angles(faces, default):
+    """The view of the device: the user turns a 3D drawing of the device with the mouse (only a front end with
+    forms: the window). faces = the 3D shapes (backend.step4_build_scene.camera_preview). default = (turn, height).
+    Return (turn, height) in degrees: turn -180 to 180, height 0 to 90."""
+    return _front.ask_angles(faces, tuple(default))
 
 
 def pick_file(title, start_folder, file_types):

@@ -244,9 +244,12 @@ defaults. On the open layer, **Move up** and **Move down** move the layer one pl
 the stack on the right changes at once and marks the open layer in red.
 
 Rules for the stack:
-- The stack must have at least one tracks layer.
+- The stack must have at least one layer that is not an electrode coating.
 - All the tracks layers must be one after the other.
 - The electrode coatings must be above the tracks.
+
+A stack can have no tracks layer. An example is a PDMS sheet with openings. Then the bottom layer stays flat in the
+image, and each cleaved layer above it bends up.
 
 ### Step 4: render the image
 
@@ -263,8 +266,8 @@ Rules for the stack:
    default is `0`. With no cleave, the default is `30` (a flat exploded view).
    For a stack with an electrode coating, also type the distance from the device to the coatings, in the same
    image units. `0` = the coatings touch the top layer. The default is `20`.
-6. Select the view. The tool first renders a small test image of your device from 4 views. The image
-   `5_view_choices.png` shows them:
+6. Tick one or more views. The tool first renders a small test image of your device from 4 views. The image
+   `5_view_choices.png` shows them. The tool renders one final image for each view that you tick:
 
    | View | What you see |
    |---|---|
@@ -272,7 +275,7 @@ Rules for the stack:
    | 2 Front, high | You look down on the device. You see the openings and the top layer. |
    | 3 Side | You look from the side. The cleave shows as a V shape. |
    | 4 From the tip | The tip points to you. You see the electrodes from the front. |
-   | 5 My own angles | You type 2 angles in degrees. Turn: 0 = from the side, 90 = from the tip, 180 = from the other side. Height: 0 = eye level, 90 = from directly above. The image `5_view_angles.png` shows the 4 test views again, with their angles under them, as a reference. |
+   | 5 My own angles | In the window: a 3D drawing of your device shows on the right. Drag it with the mouse until the view is good, or type the 2 angles. In the terminal: type the 2 angles. The image `5_view_angles.png` shows the 4 test views again, with their angles under them, as a reference. Turn: 0 = from the side, 90 = from the tip, 180 = from the other side. Height: 0 = eye level, 90 = from directly above. |
 
 7. Dashed lines from the electrodes to the coatings? (Only for a stack with an electrode coating.) A dashed line
    goes from an electrode, through its opening, to its coating. Select one option:
@@ -292,6 +295,7 @@ Rules for the stack:
 11. Select the image quality: `preview` (1280 × 720 pixels), `final` (2560 × 1440 pixels) or `large`
     (7680 × 4320 pixels). In `large`, each track has 3 times more pixels than in `final`, so thin tracks that are
     close together stay sharp when you zoom in. The render takes about 9 times longer than `final`.
+    With more than one view, the tool renders the views one after the other: 2 views take 2 times longer.
 
 How the tool draws the layers:
 - The encapsulation layer directly on the tracks fills the space around the tracks, down to the layer under the
@@ -345,7 +349,7 @@ The tool puts all the results in the folder `projects/<name of your mask file>/`
 | `5_render.png` | The render without labels, on a transparent background. |
 | `5_render.blend` | The Blender scene. Open it in Blender to change the camera, a colour or the light by hand. |
 | `5_view_choices.png` | The 4 test views of step 4. |
-| `5_view_angles.png` | The 4 test views with their angles (only after "My own angles"). |
+| `5_view_angles.png` | The 4 test views with their angles (only after "My own angles" in the terminal). |
 | `4_stack.png` | A drawing of the stack. The heights are not to scale. |
 | `3_device_layers/` | One image of each mask layer of your device. |
 | `2_device_numbers.png` | The number of each device (only for a mask file with more than one device). |
@@ -355,6 +359,10 @@ The tool puts all the results in the folder `projects/<name of your mask file>/`
 | `archive/` | Old results, one folder for each run, with their answers (only if you selected the archive). |
 
 The question "Which files do you want to keep?" (step 4) sets which result files stay after the run.
+
+With more than one view, each view has its own final image, render and Blender scene. The name of the view is at
+the end of each file name: `6_exploded_view_front_low.png`, `5_render_front_low.png`, `5_render_front_low.blend`.
+A view with your own angles has its angles in the name: `6_exploded_view_turn_50_height_20.png`.
 
 The folder `projects/` also has 2 files that are the same for all your designs:
 
@@ -393,6 +401,14 @@ render:                     # the view
   camera:
     turn: 32
     height: 11
+```
+
+With more than one view, `camera` becomes `cameras`, with one line for each view:
+
+```yaml
+  cameras:
+  - {turn: 32, height: 11}
+  - {turn: 0, height: 4}
 ```
 
 You can change `stack.yaml` with a text editor:
@@ -450,6 +466,7 @@ frontends/                    the display only
   colour_window.py            the colour window: colour and transparency (both front ends)
   stack_form.py               the window: step 3 as one form (one card for each layer) and the stack drawing
   forms.py                    the window: the fields of the forms, and the page form (step 4 before the 3D build)
+  camera_view.py              the window: the 3D drawing of the device that you turn with the mouse (step 4)
   theme.py                    the colours (EPFL graphic charter), the colour mix and the font (both front ends)
   desktop.py                  sharp windows with display scaling; open a file in its usual program (both front ends)
 examples/                     other designs (not in the published repository)

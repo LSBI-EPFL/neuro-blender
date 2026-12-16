@@ -177,7 +177,8 @@ MAP_KEYS = ["layer names"]                  # design answers that are tables (GD
 # The render answers: {key in the program: (name in stack.yaml, kind)}. Kind: "text", "yes/no" (true / false in
 # the file), "number", or "list" (a list of names: mask layers, file kinds). A new render answer needs only one line
 # here.
-# (The camera is different: two numbers, saved as "camera: {turn, height}".)
+# (The camera is different: two numbers, saved as "camera: {turn, height}". With more than one view:
+# "cameras: [{turn, height}, ...]", one item for each view. The flat answer: "32, 11; 32, 35".)
 RENDER = {
     "render view": ("view", "text"),
     "render small electrodes larger": ("small electrodes larger", "yes/no"),
@@ -277,10 +278,22 @@ def read_stack(path):
         elif kind != "list" and render.get(yaml_key) is not None:
             value = render[yaml_key]
             flat[flat_key] = yes_no(value) if isinstance(value, bool) else str(value)
-    camera = render.get("camera") or {}
-    if camera.get("turn") is not None and camera.get("height") is not None:
-        flat["render camera turn and height"] = f"{camera['turn']}, {camera['height']}"
+    # One view: "camera: {turn, height}". More views: "cameras: [{turn, height}, ...]".
+    cameras = render.get("cameras") or ([render["camera"]] if render.get("camera") else [])
+    cameras = [c for c in cameras if c.get("turn") is not None and c.get("height") is not None]
+    if cameras:
+        flat["render camera turn and height"] = format_cameras([(c["turn"], c["height"]) for c in cameras])
     return flat
+
+
+def parse_cameras(text):
+    """"32, 11; 32, 35" -> [(32, 11), (32, 35)]: the camera angles (turn, height) of each view, in degrees."""
+    return [tuple(int(v) for v in part.split(",")) for part in text.split(";") if part.strip()]
+
+
+def format_cameras(cameras):
+    """[(32, 11), (32, 35)] -> "32, 11; 32, 35" (the answer text of the views)."""
+    return "; ".join(f"{turn}, {height}" for turn, height in cameras)
 
 
 class OneLine(dict):
@@ -360,8 +373,11 @@ def write_stack(path, flat):
         else:
             render[yaml_key] = value
     if "render camera turn and height" in flat:
-        turn, height = (int(v) for v in flat["render camera turn and height"].split(","))
-        render["camera"] = dict(turn=turn, height=height)
+        cameras = parse_cameras(flat["render camera turn and height"])
+        if len(cameras) == 1:
+            render["camera"] = dict(turn=cameras[0][0], height=cameras[0][1])
+        else:
+            render["cameras"] = [OneLine(turn=turn, height=height) for turn, height in cameras]
     if render:
         data["render"] = render
 

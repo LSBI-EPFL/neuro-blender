@@ -21,7 +21,7 @@ the same questions in the terminal (TUI).
 2. **Device:** you select the mask layer of the device outline and the device to show.
 3. **Stack:** you describe the layers of the device, from the bottom to the top: materials, thicknesses, colours
    and openings.
-4. **Render:** you select a view from test images. Blender renders the 3D image.
+4. **Render:** you select one or more views from test images. Blender renders one 3D image for each view.
 5. **Labels:** the tool puts the name and the real thickness of each layer on the image.
 
 The tool saves each answer. The next time that you use the same mask file, you can render again with the same
@@ -146,7 +146,8 @@ The folder `my_designs` is in `Documents/Neuro Blender` (Way 1) or in the `neuro
 ## Your results
 
 The tool puts the results into the folder `projects/<name of your mask file>/`, next to `my_designs`:
-- `6_exploded_view.png`: the exploded-view image, with the labels.
+- `6_exploded_view.png`: the exploded-view image, with the labels. With more than one view, each view has its
+  own image, with the name of the view in the file name.
 - `5_render.blend`: the 3D scene. Open it in Blender to change it by hand.
 - `stack.yaml`: your answers.
 

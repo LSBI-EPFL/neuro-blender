@@ -56,38 +56,13 @@ def say(event, **values):
 
 # ───────────────────────────────────────────────────────── bending ──
 
-class Bend:
-    """How one cleaved layer bends. It is flat up to the hinge line (y = hinge_y), then it turns smoothly
-    over the bend length up to its full angle, and then it continues straight.
-    The face at z = hinge_z keeps its length; the rest of the layer keeps its thickness."""
-
-    def __init__(self, b):
-        self.y0, self.z0, self.length = b["hinge_y"], b["hinge_z"], b["length"]
-        self.full = math.radians(b["angle"])
-        self.s = np.linspace(0.0, self.length, 400)
-        t = self.s / self.length
-        self.phi = self.full * t * t * (3 - 2 * t)                     # smooth start and smooth end
-        step = self.s[1] - self.s[0]
-        self.cy = np.concatenate([[0.0], np.cumsum((np.cos(self.phi[1:]) + np.cos(self.phi[:-1])) / 2 * step)])
-        self.cz = np.concatenate([[0.0], np.cumsum((np.sin(self.phi[1:]) + np.sin(self.phi[:-1])) / 2 * step)])
-
-    def frame(self, y):
-        """Return (y, z, angle) of the hinge face at the flat position y."""
-        s = y - self.y0
-        if s <= 0:
-            return y, self.z0, 0.0
-        if s <= self.length:
-            return (self.y0 + float(np.interp(s, self.s, self.cy)), self.z0 + float(np.interp(s, self.s, self.cz)),
-                    float(np.interp(s, self.s, self.phi)))
-        extra = s - self.length                                         # after the bend: straight
-        return (self.y0 + self.cy[-1] + extra * math.cos(self.full), self.z0 + self.cz[-1] + extra * math.sin(self.full),
-                self.full)
+class Bend(protocol.BendPath):
+    """How one cleaved layer bends (the math is in blender_protocol.BendPath, shared with the 3D preview of the
+    window). move() gives the point as a Blender Vector."""
 
     def move(self, x, y, z):
         """Move one point of the flat layer to its place in the bent layer."""
-        fy, fz, a = self.frame(y)
-        h = z - self.z0
-        return Vector((x, fy - h * math.sin(a), fz + h * math.cos(a)))
+        return Vector(self.point(x, y, z))
 
 
 class NoBend:

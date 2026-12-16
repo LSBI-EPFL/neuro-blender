@@ -134,6 +134,37 @@ def click_form_text(text):
     return act
 
 
+def drag_device(dx, dy):
+    """Drag the 3D drawing of the device (image pane) with the mouse, then Next."""
+    def act(app):
+        app.root.update()
+        x, y = app.canvas.winfo_width() // 2, app.canvas.winfo_height() // 2
+        app.canvas.event_generate("<ButtonPress-1>", x=x, y=y, when="now")
+        app.canvas.event_generate("<B1-Motion>", x=x + dx, y=y + dy, when="now")
+        app.root.update()
+        app.next()
+    return act
+
+
+def type_angle(name, value):
+    """Type an angle in the field "turn" (first field) or "height" (second field) of the 3D view, then Next."""
+    def act(app):
+        entries = [w for row in app.q_body.winfo_children() for w in row.winfo_children()
+                   if isinstance(w, window.tk.Entry)]
+        entry = entries[0 if name == "turn" else 1]
+        entry.delete(0, "end")
+        entry.insert(0, value)
+        entry.event_generate("<KeyRelease>", when="now")
+        app.next()
+    return act
+
+
+# A simple device for the 3D view: two flat sheets, the top sheet bent up after the middle.
+BOX = [(0, 0), (1, 0), (1, 6), (0, 6), (0, 0)]
+FACES = [dict(points=[(x, y, 0.05) for x, y in BOX], colour="#d99a2b", alpha=1.0),
+         dict(points=[(x, y, 0.2 + (0.3 * (y - 3) if y > 3 else 0)) for x, y in BOX], colour="#c9c7c2", alpha=0.6)]
+
+
 def form_do(method, *args):
     return lambda app: getattr(app.form, method)(*args)
 
@@ -222,6 +253,12 @@ TESTS = [
      [form_do("open", 1), click_form_text("Move up"), press("Next")],
      [PI, TRACKS, TOP_PI]),
     ("stack form: Back goes back", lambda: stack_form(PI, TRACKS), [press("Back")], "GoBack"),
+    ("3D view: a drag to the right and down: the turn goes down, the height goes up",
+     lambda: ui.ask_angles(FACES, (32, 11)), [drag_device(20, 10)], (23, 16)),
+    ("3D view: a typed turn is the answer", lambda: ui.ask_angles(FACES, (32, 11)), [type_angle("turn", "45")],
+     (45, 11)),
+    ("3D view: a height out of range is refused; Back goes back", lambda: ui.ask_angles(FACES, (32, 11)),
+     [type_angle("height", "95"), press("Back")], "GoBack"),
     ("drop: the window takes dropped files (package tkinterdnd2)", lambda: ui.ask("Drop?", "", ""),
      [answer_can_drop], "yes"),
     ("drop: a dropped mask file is the answer (its full path)",

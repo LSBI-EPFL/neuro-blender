@@ -67,9 +67,20 @@ def cut_empty_border(image, margin=0.04):
     return image[top:bottom, left:right], (left, top)
 
 
-def run(scene, image_file, project_folder):
-    """Do step 5. Return the file of the final image."""
+def run_all(renders, project_folder):
+    """Do step 5 for each view. renders = [(scene, render image file, final image file)] (the result of step 4).
+    Return the final image of the first view."""
     ui.header(5)
+    finals = [run(scene, image_file, project_folder, final, header=False) for scene, image_file, final in renders]
+    return finals[0]
+
+
+def run(scene, image_file, project_folder, final=None, header=True):
+    """Do step 5 for one view. final = the file of the final image (default: 6_exploded_view.png).
+    Return the file of the final image."""
+    if header:
+        ui.header(5)
+    final = final or os.path.join(project_folder, "6_exploded_view.png")
     with open(image_file[:-4] + "_points.json", encoding="utf8") as f:
         points = json.load(f)
     render = mpimg.imread(image_file)
@@ -81,7 +92,6 @@ def run(scene, image_file, project_folder):
     transparent = scene.get("background", "white") == "transparent"   # else: the white page
     page = "none" if transparent else "white"
     if scene.get("show labels", "yes") == "no":       # the user asked for an image with no text
-        final = os.path.join(project_folder, "6_exploded_view.png")
         fig = plt.figure(figsize=(w / 100, h / 100), dpi=100)
         ax = fig.add_axes((0, 0, 1, 1))
         ax.axis("off")
@@ -129,7 +139,6 @@ def run(scene, image_file, project_folder):
         ax.text(text_x, y, label["text"], color=NOTE_COLOUR, fontsize=0.85 * size, va="top")
 
     ax.text(0.02 * w, page_h - 0.8 * pixels, notes, color=NOTE_COLOUR, fontsize=0.7 * size, va="bottom")
-    final = os.path.join(project_folder, "6_exploded_view.png")
     fig.savefig(final, dpi=100, facecolor=page, transparent=transparent)
     plt.close(fig)
     ui.success("Exploded view ready.", os.path.abspath(final))
